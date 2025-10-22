@@ -1,0 +1,255 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// AUTENTICACIÓN (Better Auth)
+// ==========================================
+
+model User {
+  id            String      @id
+  name          String
+  email         String      @unique
+  emailVerified Boolean     @default(false)
+  image         String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  
+  // Relaciones de autenticación
+  accounts      Account[]
+  sessions      Session[]
+  
+  // Relaciones de la aplicación
+  ownedWorkspaces    Workspace[]       @relation("WorkspaceOwner")
+  workspaceMembers   WorkspaceMember[]
+  messages           Message[]
+  notes              Note[]
+  files              File[]
+  sentInvitations    Invitation[]      @relation("InvitationSender")
+  receivedInvitations Invitation[]     @relation("InvitationReceiver")
+  notifications     Notification[] @relation("UserNotifications")
+  sentNotifications Notification[] @relation("SentNotifications")
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@map("verification")
+}
+
+// ==========================================
+// APLICACIÓN PRINCIPAL
+// ==========================================
+
+model Workspace {
+  id          String    @id @default(cuid())
+  name        String
+  description String?
+  color       String?
+  icon        String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  // Propietario del workspace
+  ownerId     String
+  owner       User      @relation("WorkspaceOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  
+  // Miembros y contenido
+  members     WorkspaceMember[]
+  invitations Invitation[]
+  notes       Note[]
+  files       File[]
+  messages    Message[]
+  notifications Notification[]
+
+  @@map("workspace")
+}
+
+model WorkspaceMember {
+  id          String        @id @default(cuid())
+  role        MemberRole    @default(MEMBER)
+  joinedAt    DateTime      @default(now())
+  
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  workspaceId String
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId])
+  @@map("workspace_member")
+}
+
+model Invitation {
+  id          String           @id @default(cuid())
+  email       String
+  role        MemberRole       @default(MEMBER)
+  status      InvitationStatus @default(PENDING)
+  token       String           @unique @default(cuid())
+  expiresAt   DateTime
+  createdAt   DateTime         @default(now())
+  acceptedAt  DateTime?
+  
+  // Quien invita
+  invitedById String
+  invitedBy   User             @relation("InvitationSender", fields: [invitedById], references: [id], onDelete: Cascade)
+  
+  // Quien es invitado (puede ser null si el usuario aún no existe)
+  invitedUserId String?
+  invitedUser   User?          @relation("InvitationReceiver", fields: [invitedUserId], references: [id], onDelete: Cascade)
+  
+  workspaceId String
+  workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("invitation")
+}
+
+model Note {
+  id          String    @id @default(cuid())
+  title       String
+  content     String?   @db.Text
+  isPinned    Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  
+  authorId    String
+  author      User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@map("note")
+}
+
+model File {
+  id           String    @id @default(cuid())
+  name         String
+  originalName String
+  mimeType     String
+  size         Int
+  url          String
+  createdAt    DateTime  @default(now())
+  
+  workspaceId  String
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  
+  uploadedById String
+  uploadedBy   User      @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+
+  @@map("file")
+}
+
+model Message {
+  id          String    @id @default(cuid())
+  content     String    @db.Text
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  isEdited    Boolean   @default(false)
+  
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  
+  senderId    String
+  sender      User      @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@map("message")
+}
+
+model Notification {
+  id          String           @id @default(cuid())
+  type        NotificationType
+  title       String
+  content     String           @db.Text
+  url         String           // URL a donde redirigir cuando se hace click
+  read        Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  
+  // Usuario que recibe la notificación
+  userId      String
+  user        User             @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Usuario que genera la notificación (quien envió el mensaje, creó la nota, etc)
+  senderId    String
+  sender      User             @relation("SentNotifications", fields: [senderId], references: [id], onDelete: Cascade)
+  
+  // Workspace relacionado
+  workspaceId String
+  workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+  @@index([createdAt])
+  @@map("notification")
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum NotificationType {
+  MESSAGE     // Nuevo mensaje en el chat
+  NOTE        // Nueva nota o nota editada
+  INVITATION  // Invitación a workspace
+  MENTION     // Mención en mensaje (futuro)
+  FILE        // Nuevo archivo subido (futuro)
+}
+
+enum MemberRole {
+  OWNER     // Propietario: control total
+  ADMIN     // Administrador: puede invitar, eliminar miembros
+  EDITOR    // Editor: puede crear/editar notas y archivos
+  VIEWER    // Viewer: solo lectura
+  MEMBER    // Miembro: puede crear y editar su propio contenido
+}
+
+enum InvitationStatus {
+  PENDING   // Pendiente de aceptar
+  ACCEPTED  // Aceptada
+  REJECTED  // Rechazada
+  EXPIRED   // Expirada
+}

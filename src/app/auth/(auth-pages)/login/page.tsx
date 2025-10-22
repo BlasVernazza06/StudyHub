@@ -8,11 +8,25 @@ import {
 } from "@/components/ui/card"
 
 import { AuthTabs } from "@/app/auth/(auth-pages)/components/auth-tabs"
-import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
+import LoginForm from "@/app/auth/(auth-pages)/components/login-form"
+import { SocialAuthButtons } from "../components/social-auth-buttons"
 
-export default function Login() {
+import { auth } from "@/lib/auth"
+import { headers } from "next/headers"
+import { redirect } from "next/navigation"
+
+export default async function Login() {
+
+    const session = await auth.api.getSession({
+        headers: await headers()
+    });
+
+    if(session) {
+        redirect("/dashboard")
+    }
+
     return (
         <Card className="w-full max-w-lg">
             <CardHeader>
@@ -24,38 +38,15 @@ export default function Login() {
             <CardContent className="space-y-4">
                 <AuthTabs />
                 
-                {/* Tu formulario de login aquí */}
-                <div className="">
-                    <form action="" className="space-y-6">
-                        <div>
-                            <label htmlFor="">Correo electronico</label>
-                            <Input type="email" placeholder="usuario@ejemplo.com"/>
-                        </div>
-                        <div>
-                            <label htmlFor="">Contraseña</label>
-                            <Input type="password" placeholder="*********"/>
-                        </div>
-                        
-                        <Button className="w-full text-white">Registrarse</Button>
-                    </form>
+                {/* Formulario de login con validaciones */}
+                <div>
+                    <LoginForm />
 
-                    <div>
-                        <span></span>
-                    </div>
-
-                    <div className="flex flex-row gap-2 w-full mt-7">
-                        <Button variant={"outline"} className="flex-1">
-                            <img src="/icons/google.svg" alt="google" className="size-4" />
-                        </Button>
-                        
-                        <Button variant={"outline"} className="flex-1">
-                            <img src="/icons/github_light.svg" alt="github" className="size-4"/>
-                        </Button>
-                    </div>
+                    <SocialAuthButtons />
 
                     <div className="flex justify-center mt-7">
                         <Link
-                            href={"/auth/login"}
+                            href={"/auth/forgot-password"}
                             className="flex justify-center"
                         >
                             <Button variant={"link"} className="cursor-pointer">

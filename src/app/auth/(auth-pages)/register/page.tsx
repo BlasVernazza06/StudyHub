@@ -6,12 +6,27 @@ import {
     CardHeader,
     CardTitle,
 } from "@/components/ui/card"
-import { AuthTabs } from "@/app/auth/(auth-pages)/components/auth-tabs"
-import { Input } from "@/components/ui/input"
-import { Button } from "@/components/ui/button"
-import Link from "next/link"
 
-export default function Register() {
+import { AuthTabs } from "@/app/auth/(auth-pages)/components/auth-tabs"
+import { Button } from "@/components/ui/button"
+import { RegisterForm } from "@/app/auth/(auth-pages)/components/register-form"
+import { SocialAuthButtons } from "../components/social-auth-buttons"
+
+import { auth } from "@/lib/auth"
+import { headers } from "next/headers"
+import { redirect } from "next/navigation"
+
+
+export default async function Register() {
+
+    const session = await auth.api.getSession({
+        headers: await headers()
+    });
+
+    if(session) {
+        redirect("/dashboard")
+    }
+
     return (
         <Card className="w-full max-w-lg">
             <CardHeader>
@@ -23,37 +38,11 @@ export default function Register() {
             <CardContent className="space-y-4">
                 <AuthTabs />
                 
-                {/* Tu formulario de registro aquí */}
-                <div className="">
-                    <form action="" className="space-y-6">
-                        <div>
-                            <label htmlFor="">Nombre</label>
-                            <Input type="email" placeholder="Jhon Doe"/>
-                        </div>
-                        <div>
-                            <label htmlFor="">Correo electronico</label>
-                            <Input type="email" placeholder="usuario@ejemplo.com"/>
-                        </div>
-                        <div>
-                            <label htmlFor="">Contraseña</label>
-                            <Input type="password" placeholder="*********"/>
-                        </div>
-                        
-                        <Button className="w-full text-white">Iniciar Sesion</Button>
-                    </form>
+                {/* Formulario de registro con validaciones */}
+                <div>
+                    <RegisterForm />
 
-                    <div>
-                        <span></span>
-                    </div>
-
-                    <div className="flex justify-center">
-                        <Link
-                            href={'/confrm'}
-                            className="w-max mt-7"    
-                        >
-                            <span className="text-primary hover:underline">Ya tienes una cuenta?</span>
-                        </Link>
-                    </div>
+                    <SocialAuthButtons/>
                 </div>
             </CardContent>
         </Card>

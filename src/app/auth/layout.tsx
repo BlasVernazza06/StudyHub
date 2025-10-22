@@ -7,7 +7,6 @@ export default function AuthLayout({
         <div className="flex flex-col min-h-screen">
             <header className="flex justify-between border-b border-[var(--border)] py-4 px-6">
                 <div className="flex items-center gap-2">
-                    <img src="" alt="" />
                     <span className="text-2xl font-bold">StudyHub</span>
                 </div>
             </header>
